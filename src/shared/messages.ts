@@ -81,6 +81,20 @@ export interface TreeApplyResult {
   tree: TreeSnapshot
 }
 
+/** 从浏览器书签增量同步的结果：只补本地没有的，已有书签一律不动 */
+export interface SyncBrowserResult {
+  /** 本次新增的书签数 */
+  added: number
+  /** 被跳过的（本地已有）书签数 */
+  skipped: number
+  /** 浏览器里的书签总数 */
+  total: number
+  tagsCreated: number
+  groupsCreated: number
+  tagsGrouped: number
+  tree: TreeSnapshot
+}
+
 export interface BatchTagRequest {
   path: string
   includeChildren: boolean
@@ -185,6 +199,11 @@ export interface RequestMap {
     res: TreeApplyResult
   }
   'tree/readBrowser': { req: { options: TreeApplyOptions }; res: TreeApplyResult }
+  /** 从浏览器书签增量同步：只把本地库里没有的书签补进来，已有书签不动 */
+  'tree/syncBrowser': {
+    req: { folderModes?: Record<string, FolderMode>; autoTag?: boolean }
+    res: SyncBrowserResult
+  }
   'tree/batchTag': { req: BatchTagRequest; res: BatchTagResult }
 
   'undo/last': { req: Record<string, never>; res: { undo: UndoPayload | null } }

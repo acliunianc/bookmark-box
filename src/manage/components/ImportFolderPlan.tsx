@@ -16,6 +16,16 @@ interface ImportFolderPlanProps {
   /** 逐文件夹的处理方式，只含被显式改过的路径 */
   folderModes: FolderModeMap
   onChange: (next: Record<string, FolderMode>) => void
+  /**
+   * 只渲染这些路径的文件夹（同步时只显示新出现的文件夹）。
+   * 未列出的节点会被隐藏；它们的子节点会提升到最近一层可见父级下。
+   */
+  visiblePaths?: ReadonlySet<string>
+  /** 默认全部展开（同步场景需要先看到嵌套的新文件夹） */
+  defaultExpandAll?: boolean
+  /** 标题与说明文案，缺省用导入场景的措辞 */
+  title?: string
+  description?: string
 }
 
 interface ModeOption {
@@ -73,15 +83,54 @@ function optionHint(node: FolderNode, mode: FolderMode, folderModes: FolderModeM
  * 分组只有一层，祖先已成组时后代不能再成组；下面没有子文件夹时也不能成组。
  * 每行的「⋮」可以把某个方式批量套用到子文件夹，不支持的保持原样。
  */
-export function ImportFolderPlan({ root, folderModes, onChange }: ImportFolderPlanProps) {
+/**
+ * 只保留 `visiblePaths` 里的节点；被隐藏节点的子节点会提升到最近一层可见父级，
+ * 这样同步时能只看新文件夹，也不会丢掉它们的上下级关系。
+ */
+function pruneTree(node: FolderNode, visiblePaths: ReadonlySet<string>): FolderNode[] {
+  const out: FolderNode[] = []
+  for (const child of node.children) {
+    const grandchildren = pruneTree(child, visiblePaths)
+    if (visiblePaths.has(child.path)) {
+      out.push({ ...child, children: grandchildren })
+    } else {
+      out.push(...grandchildren)
+    }
+  }
+  return out
+}
+
+export function ImportFolderPlan({
+  root,
+  folderModes,
+  onChange,
+  visiblePaths,
+  defaultExpandAll,
+  title = '文件夹处理方式',
+  description = '每一层默认生成同名标签。文件夹里既有子文件夹、又有直接放着的链接时，选「成组+标签」，这些链接也会带上这一层的标签，并和子文件夹的标签归到同一组。分组只有一层。',
+}: ImportFolderPlanProps) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
-  const topNodes = useMemo(() => root.children, [root])
+  const topNodes = useMemo(
+    () =>
+      visiblePaths ? pruneTree(root, visiblePaths) : root.children,
+    [root, visiblePaths],
+  )
 
   /* 顶层文件夹换了才重置展开状态（默认展开顶层），避免无关重渲染把树折叠回去 */
   const topKey = topNodes.map((node) => node.path).join('|')
   useEffect(() => {
+    if (defaultExpandAll) {
+      const all: string[] = []
+      const walk = (node: FolderNode) => {
+        if (node.children.length > 0) all.push(node.path)
+        node.children.forEach(walk)
+      }
+      topNodes.forEach(walk)
+      setExpanded(new Set(all))
+      return
+    }
     setExpanded(new Set(topKey ? topKey.split('|') : []))
-  }, [topKey])
+  }, [topKey, defaultExpandAll])
 
   const toggleExpand = (path: string) => {
     setExpanded((prev) => {
@@ -265,10 +314,8 @@ export function ImportFolderPlan({ root, folderModes, onChange }: ImportFolderPl
     <div className="flex flex-col gap-2 rounded-[var(--radius)] border border-[var(--border)] p-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-medium">文件夹处理方式</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-[var(--muted)]">
-            每一层默认生成同名标签。文件夹里既有子文件夹、又有直接放着的链接时，选「成组+标签」，这些链接也会带上这一层的标签，并和子文件夹的标签归到同一组。分组只有一层。
-          </p>
+          <p className="text-xs font-medium">{title}</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-[var(--muted)]">{description}</p>
         </div>
         {Object.keys(folderModes).length > 0 ? (
           <Button size="sm" variant="ghost" className="shrink-0" onPress={() => onChange({})}>

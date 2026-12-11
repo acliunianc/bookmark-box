@@ -11,6 +11,7 @@ import {
   List,
   Pin,
   Plus,
+  RefreshCw,
   Search,
   Settings,
   SquarePen,
@@ -71,3 +72,4 @@ export const IconPin = createIcon(Pin)
 export const IconClock = createIcon(Clock)
 export const IconBolt = createIcon(Zap)
 export const IconEllipsis = createIcon(Ellipsis)
+export const IconSync = createIcon(RefreshCw)

@@ -19,6 +19,7 @@ import { ConfirmDialog } from './components/dialogs/ConfirmDialog'
 import { ExportDialog } from './components/dialogs/ExportDialog'
 import { ImportDialog } from './components/dialogs/ImportDialog'
 import { SettingsDialog } from './components/dialogs/SettingsDialog'
+import { SyncBrowserDialog } from './components/dialogs/SyncBrowserDialog'
 import { TagEditDialog } from './components/dialogs/TagEditDialog'
 import { useStore } from './store'
 
@@ -55,6 +56,7 @@ export function ManageApp() {
   const [editIntent, setEditIntent] = useState<'add' | 'remove'>('add')
   const [editTagId, setEditTagId] = useState<string | null>(null)
   const [importOpen, setImportOpen] = useState(false)
+  const [syncOpen, setSyncOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [confirmState, setConfirmState] = useState<{
@@ -509,6 +511,7 @@ export function ManageApp() {
         searchRef={searchLauncherRef}
         tags={store.tags}
         folders={searchFolders}
+        onSync={() => setSyncOpen(true)}
         onImport={() => setImportOpen(true)}
         onExport={() => setExportOpen(true)}
         onSettings={() => setSettingsOpen(true)}
@@ -772,6 +775,16 @@ export function ManageApp() {
         settings={store.settings}
         onClose={() => setImportOpen(false)}
         onImported={store.refresh}
+      />
+
+      <SyncBrowserDialog
+        open={syncOpen}
+        bookmarks={store.bookmarks}
+        trashed={store.trashed}
+        settings={store.settings}
+        tree={store.tree}
+        onClose={() => setSyncOpen(false)}
+        onSynced={store.refresh}
       />
 
       <ExportDialog

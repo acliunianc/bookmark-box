@@ -15,6 +15,7 @@ import {
   IconSearch,
   IconSettings,
   IconStar,
+  IconSync,
   IconTag,
   IconUpload,
 } from '../../ui/icons'
@@ -36,6 +37,7 @@ interface TopBarProps {
   searchRef: RefObject<SearchLauncher | null>
   tags: Tag[]
   folders: SearchFolderOption[]
+  onSync: () => void
   onImport: () => void
   onExport: () => void
   onSettings: () => void
@@ -69,6 +71,7 @@ export function TopBar({
   searchRef,
   tags,
   folders,
+  onSync,
   onImport,
   onExport,
   onSettings,
@@ -504,12 +507,22 @@ export function TopBar({
       <div className="flex items-center gap-2 justify-self-end">
         <Tooltip delay={400}>
           <Tooltip.Trigger>
+            <Button size="sm" variant="ghost" onPress={onSync}>
+              <IconSync width={15} height={15} />
+              同步
+            </Button>
+          </Tooltip.Trigger>
+          <Tooltip.Content>只补进本地没有的浏览器书签，已有书签不动</Tooltip.Content>
+        </Tooltip>
+
+        <Tooltip delay={400}>
+          <Tooltip.Trigger>
             <Button size="sm" variant="ghost" onPress={onImport}>
               <IconUpload width={15} height={15} />
               导入
             </Button>
           </Tooltip.Trigger>
-          <Tooltip.Content>从浏览器书签或 HTML 文件导入</Tooltip.Content>
+          <Tooltip.Content>从浏览器书签或 HTML 文件导入（可重新配置文件夹处理方式）</Tooltip.Content>
         </Tooltip>
 
         <Tooltip delay={400}>

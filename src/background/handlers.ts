@@ -41,10 +41,20 @@ import type {
   BatchTagResult,
   BootstrapData,
   PageContext,
+  SyncBrowserResult,
   TreeApplyOptions,
   TreeApplyResult,
 } from '../shared/messages'
-import type { Bookmark, BrowserFolderMode, Settings, Tag, TagGroup, TreeSnapshot, UndoPayload } from '../shared/types'
+import type {
+  Bookmark,
+  BrowserFolderMode,
+  FolderMode,
+  Settings,
+  Tag,
+  TagGroup,
+  TreeSnapshot,
+  UndoPayload,
+} from '../shared/types'
 
 function normalizeOptions(settings: Settings): NormalizeOptions {
   return {
@@ -506,6 +516,118 @@ async function handleReadBrowser(options: TreeApplyOptions): Promise<TreeApplyRe
 }
 
 /* ------------------------------------------------------------------ */
+/* 从浏览器书签增量同步                                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 增量同步：只把**本地库里还没有**的浏览器书签补进来。
+ * 已有的书签（包含回收站里的）一律不动，标签和标题都保持原样；
+ * 新书签的标签按当前文件树快照的配置（folderModes / folderAutoTag）生成。
+ * 文件树本身会被浏览器当前的书签结构覆盖。
+ */
+async function handleSyncBrowser(payload: {
+  folderModes?: Record<string, FolderMode>
+  autoTag?: boolean
+}): Promise<SyncBrowserResult> {
+  if (!supportsBrowserBookmarks()) throw new Error('当前环境不支持读取浏览器书签')
+  const tree = await chrome.bookmarks.getTree()
+  const parsed = parseBrowserTree(tree)
+
+  const previous = (await db.getTreeSnapshot()) ?? null
+  await backupTree(previous, `同步前自动快照（${previous ? '旧文件树' : '空'}）`)
+
+  /**
+   * 配置来源：渲染层把「已存在文件夹的旧配置 + 新文件夹这次选的方式」合并后传过来；
+   * 没传就退回旧快照里的配置（等价于全部沿用）。
+   */
+  const reuse = previous
+  const folderModes = payload.folderModes ?? reuse?.folderModes ?? {}
+  const autoTag = payload.autoTag ?? reuse?.folderAutoTag !== false
+
+  const [all, existingTags] = await Promise.all([db.allBookmarks(true), db.allTags()])
+  const known = new Set(all.map((item) => item.normUrl))
+  const settings = await db.getSettings()
+  let groups = await db.allGroups()
+
+  let tags = [...existingTags]
+  let added = 0
+  let tagsCreated = 0
+  let groupsCreated = 0
+  let tagsGrouped = 0
+
+  const touched: Bookmark[] = []
+  const now = Date.now()
+
+  for (const item of parsed.items) {
+    const normUrl = normalizeUrl(item.url, normalizeOptions(settings))
+    if (!normUrl) continue
+    /* 只要本地有同一条链接（含回收站）就跳过，用户处理过的数据一律不动 */
+    if (known.has(normUrl)) continue
+
+    const tagIds: string[] = []
+    for (const entry of folderTagPlan(item.path, folderModes, autoTag)) {
+      const created = createTag(tags, entry.name)
+      tags = created.tags
+      if (!created.existed) tagsCreated += 1
+
+      let tag = created.tag
+      if (entry.groupName) {
+        const createdGroup = createGroup(groups, entry.groupName)
+        groups = createdGroup.groups
+        if (!createdGroup.existed) groupsCreated += 1
+        if (tag.groupId !== createdGroup.group.id) {
+          tag = { ...tag, groupId: createdGroup.group.id }
+          tags = tags.map((existing) => (existing.id === tag.id ? tag : existing))
+          tagsGrouped += 1
+        }
+      }
+      tagIds.push(tag.id)
+    }
+
+    const bookmark: Bookmark = {
+      id: await bookmarkIdFor(normUrl),
+      url: item.url,
+      normUrl,
+      title: item.title || item.url,
+      tagIds: [...new Set(tagIds)],
+      createdAt: item.addDate ?? now,
+      openCount: 0,
+      importPaths: [item.path],
+    }
+    touched.push(bookmark)
+    known.add(normUrl)
+    added += 1
+  }
+
+  if (touched.length > 0) await db.putBookmarks(touched)
+
+  const snapshot: TreeSnapshot = {
+    id: 'current',
+    source: 'browser',
+    importedAt: Date.now(),
+    root: toFolderNode(parsed.root),
+    folderModes: { ...folderModes },
+    folderAutoTag: autoTag,
+  }
+  await db.putTreeSnapshot(snapshot)
+
+  const bookmarks = await db.allBookmarks(true)
+  tags = recalcTagUsage(tags, bookmarks)
+  await db.putTags(tags)
+  if (groupsCreated > 0) await db.putGroups(groups)
+
+  return {
+    added,
+    skipped: parsed.items.length - added,
+    total: parsed.items.length,
+    tagsCreated,
+    groupsCreated,
+    tagsGrouped,
+    tree: snapshot,
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* 批量打标签                                                          */
 /* ------------------------------------------------------------------ */
 
@@ -798,6 +920,8 @@ export const handlers = {
   'tree/get': async () => ({ tree: (await db.getTreeSnapshot()) ?? null }),
   'tree/apply': handleTreeApply,
   'tree/readBrowser': async (payload: { options: TreeApplyOptions }) => handleReadBrowser(payload.options),
+  'tree/syncBrowser': async (payload: { folderModes?: Record<string, FolderMode>; autoTag?: boolean }) =>
+    handleSyncBrowser(payload),
   'tree/batchTag': handleTreeBatchTag,
   'undo/last': async () => ({ undo: ((await db.latestSnapshot('undo'))?.payload as UndoPayload) ?? null }),
   'undo/apply': handleUndoApply,
