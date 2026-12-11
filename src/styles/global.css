@@ -109,6 +109,16 @@ body {
   height: 10px;
 }
 
+/* popup 里尽量不出现滚动条：树与列表都做了自适应，滚动条按需隐藏 */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
 ::-webkit-scrollbar-thumb {
   background: var(--scrollbar);
   border-radius: 999px;
