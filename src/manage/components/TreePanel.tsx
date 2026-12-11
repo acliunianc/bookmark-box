@@ -3,7 +3,7 @@ import { Button, Tooltip } from '@heroui/react'
 import type { FolderNode, TreeSnapshot } from '../../shared/types'
 import { relativeTime } from '../../shared/utils'
 import { cn } from '../../ui/cn'
-import { IconBolt, IconChevron, IconFolder, IconPlus, IconUpload } from '../../ui/icons'
+import { IconBolt, IconChevron, IconFolder, IconUpload } from '../../ui/icons'
 
 interface TreePanelProps {
   tree: TreeSnapshot | null
@@ -122,18 +122,6 @@ export function TreePanel({
       <div className="flex items-center justify-between gap-2 px-3 pb-2 text-xs text-[var(--muted)]">
         <span className="truncate">
           {tree.source === 'browser' ? '本机书签' : '导入'} · {relativeTime(tree.importedAt)}
-        </span>
-        <span className="flex shrink-0 items-center gap-1">
-          <Button
-            size="sm"
-            isIconOnly
-            variant="ghost"
-            className="size-6 min-h-0 min-w-0 rounded p-0 text-[var(--muted)]"
-            aria-label="重新导入（整体替换快照）"
-            onPress={onImport}
-          >
-            <IconPlus width={13} height={13} className="rotate-45" />
-          </Button>
         </span>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">

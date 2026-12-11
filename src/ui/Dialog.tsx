@@ -10,6 +10,11 @@ export interface DialogProps {
   children?: ReactNode
   footer?: ReactNode
   width?: number
+  /**
+   * 固定高度（px）。给设置这类内容长的弹窗用，配 16:9 左右的横屏比例，
+   * 避免默认那种又窄又高的「A4 竖版」观感。不传则由内容撑开。
+   */
+  height?: number
   /** 点遮罩是否关闭（批量操作进行中可设为 false） */
   closeOnBackdrop?: boolean
   /**
@@ -31,6 +36,7 @@ export function Dialog({
   children,
   footer,
   width = 520,
+  height,
   closeOnBackdrop = true,
   instant = false,
 }: DialogProps) {
@@ -47,7 +53,15 @@ export function Dialog({
           scroll="inside"
           className={instant ? 'bookmarkbox-modal-instant' : undefined}
         >
-          <Modal.Dialog style={{ maxWidth: width }}>
+          <Modal.Dialog
+            className={cn(height != null && 'bookmarkbox-dialog-fixed')}
+            style={{
+              maxWidth: width,
+              height,
+              /* 小屏时别顶出可视区 */
+              maxHeight: height != null ? 'min(88vh, 720px)' : undefined,
+            }}
+          >
             <Modal.CloseTrigger />
             {title ? (
               <Modal.Header>

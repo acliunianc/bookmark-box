@@ -160,3 +160,19 @@ body {
   animation: none !important;
   transition: none !important;
 }
+
+/*
+ * 固定高度的弹窗（设置这类长内容）：让头部 / 主体 / 底部形成纵向三段，
+ * 只有主体滚动，头尾始终可见。
+ */
+.modal__dialog.bookmarkbox-dialog-fixed {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal__dialog.bookmarkbox-dialog-fixed > .modal__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}

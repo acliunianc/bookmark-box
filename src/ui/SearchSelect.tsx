@@ -176,6 +176,8 @@ export function SearchSelect({
         </div>
         <ListBox
           className="max-h-64 overflow-y-auto"
+          /* 焦点始终留在上方筛选框：鼠标滑过选项时不抢焦点，否则搜索框会失焦 */
+          shouldFocusOnHover={false}
           renderEmptyState={() => (
             <span className="block px-2 py-3 text-center text-xs text-[var(--muted)]">
               没有匹配的选项
